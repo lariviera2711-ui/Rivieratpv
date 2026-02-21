@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>La Riviera TPV</title>
+    <style>
+        :root { --win-gray: #d4d0c8; --win-blue: #000080; }
+        body { background-color: #316ac5; margin: 0; padding: 10px; font-family: 'Tahoma', sans-serif; display: flex; justify-content: center; }
+        .window { background: var(--win-gray); border: 2px solid; border-color: #fff #808080 #808080 #fff; width: 900px; box-shadow: 2px 2px 10px rgba(0,0,0,0.5); }
+        .title-bar { background: linear-gradient(90deg, var(--win-blue), #1084d0); color: white; padding: 4px 10px; font-weight: bold; display: flex; justify-content: space-between; }
+        .content { padding: 8px; }
+        .top-section { display: grid; grid-template-columns: 1fr 1fr 200px; gap: 10px; margin-bottom: 8px; }
+        .input-group { border: 1px solid #808080; padding: 8px; display: grid; grid-template-columns: 80px 1fr; gap: 5px; align-items: center; }
+        label { font-size: 11px; font-weight: bold; }
+        input, select { border: 2px inset white; padding: 3px; font-size: 13px; width: 100%; box-sizing: border-box; }
+        .bascula-lcd { background: #000; color: #00ff00; border: 2px inset white; text-align: center; display: flex; flex-direction: column; justify-content: center; cursor: pointer; }
+        #peso-bruto { font-size: 45px; font-weight: bold; margin: 0; line-height: 1; }
+        .calc-row { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; border: 1px solid #808080; padding: 8px; margin-bottom: 10px; }
+        .btn-add { width: 100%; background: #228b22; color: white; font-weight: bold; padding: 10px; border: 2px outset white; cursor: pointer; margin-bottom: 10px; }
+        .table-wrap { background: white; border: 2px inset white; height: 180px; overflow-y: auto; margin-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: var(--win-gray); border: 1px solid #808080; font-size: 12px; padding: 4px; position: sticky; top: 0; }
+        td { border: 1px solid #eee; padding: 5px; text-align: center; font-size: 13px; }
+        .bottom-section { display: grid; grid-template-columns: 1.5fr 1fr; gap: 15px; border-top: 1px solid #808080; padding-top: 10px; }
+        .totals-left { display: grid; grid-template-columns: 120px 1fr; gap: 8px; align-items: center; }
+        .lcd-big { background: #000; color: #00ff00; font-family: monospace; font-size: 38px; text-align: right; padding: 5px 10px; border: 2px inset white; }
+        .btn-finalizar { background: #28a745; color: white; font-size: 20px; font-weight: bold; padding: 12px; border: 3px outset white; cursor: pointer; width: 100%; margin-top: 5px;}
+    </style>
+</head>
+<body>
+
+<div class="window">
+    <div class="title-bar">
+        <span>Notas de Ventas - LA RIVIERA</span>
+        <button onclick="conectarBT()" style="font-size:10px;">CONECTAR</button>
+    </div>
+
+    <div class="content">
+        <div class="top-section">
+            <div class="input-group">
+                <label>CÓD. CLI:</label> <input type="text" id="cod-cliente" onchange="consultarCliente()">
+                <label>NOMBRE:</label> <input type="text" id="cliente-nom" disabled style="background:#ddd">
+            </div>
+            <div class="input-group">
+                <label>CÓD. PROD:</label> <input type="text" id="cod-prod" onchange="buscarProd()">
+                <label>PRODUCTO:</label> <input type="text" id="nom-prod" disabled style="background:#ddd">
+            </div>
+            <div class="bascula-lcd" onclick="cambiarPesoManual()">
+                <span style="font-size:9px">BRUTO (KG)</span>
+                <p id="peso-bruto">0.000</p>
+            </div>
+        </div>
+
+        <div class="calc-row">
+            <div><label>PIEZAS</label><input type="number" id="cant-p"></div>
+            <div><label>TARAS (CANT)</label><input type="number" id="c-taras" oninput="calcNeto()"></div>
+            <div><label>TARA (KG)</label><input type="number" id="p-tara" step="0.001" oninput="calcNeto()"></div>
+            <div><label>PRECIO x KG</label><input type="number" id="precio" step="0.1" style="background:#fff7d1; border:2px solid #000; font-weight:bold;"></div>
+        </div>
+
+        <button class="btn-add" onclick="add()">➕ AGREGAR A NOTA</button>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>PRODUCTO</th><th>PZS</th><th>NETO KG</th><th>PRECIO</th><th>TOTAL</th><th>X</th></tr>
+                </thead>
+                <tbody id="lista"></tbody>
+            </table>
+        </div>
+
+        <div class="bottom-section">
+            <div class="totals-left">
+                <label>FORMA PAGO:</label>
+                <select id="t-pago">
+                    <option value="">-- SELECCIONE --</option>
+                    <option value="EFECTIVO">EFECTIVO</option>
+                    <option value="CREDITO">CRÉDITO</option>
+                    <option value="TRANSFERENCIA">TRANSFERENCIA</option>
+                    <option value="DEVOLUCION">DEVOLUCIÓN</option>
+                </select>
+                
+                <label>VENTA HOY:</label>
+                <input type="text" id="t-hoy" disabled value="$0.00" style="font-weight:bold;">
+
+                <label>SALDO ANT.:</label>
+                <input type="text" id="s-ant" disabled value="$0.00" style="color:blue; font-weight:bold;">
+
+                <label>ABONO ($):</label>
+                <input type="number" id="abono" placeholder="0" oninput="calcSaldo()">
+            </div>
+
+            <div class="totals-right">
+                <label>NUEVO SALDO TOTAL:</label>
+                <div class="lcd-big" id="n-saldo">0.00</div>
+                <button class="btn-finalizar" id="btn-finalizar" onclick="enviar()">🚀 FINALIZAR</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- SEGURIDAD: CANDADO ---
+    const pass = prompt("Seguridad La Riviera - Ingrese clave:");
+    if (pass !== "RIVIERA123") { 
+        document.body.innerHTML = "<h1 style='color:white;text-align:center;'>ACCESO DENEGADO</h1>";
+        window.stop();
+    }
+
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbz283pDh0o1F4ZhkEOydwUOGp516jaiCtB3RTCDzaIgzjNge5cIKKauMrhcuGYnKAzeFA/exec";
+    
+    let carrito = [];
+    let pBascula = 0;
+    let sViejo = 0;
+    let pNombreActual = "";
+    let clienteNombreActual = "";
+
+    async function conectarBT() {
+        try {
+            const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ['0000ffe0-0000-1000-8000-00805f9b34fb'] });
+            const server = await device.gatt.connect();
+            const service = await server.getPrimaryService('0000ffe0-0000-1000-8000-00805f9b34fb');
+            const characteristic = await service.getCharacteristic('0000ffe1-0000-1000-8000-00805f9b34fb');
+            characteristic.startNotifications();
+            characteristic.addEventListener('characteristicvaluechanged', (event) => {
+                const decoder = new TextDecoder();
+                const data = decoder.decode(event.target.value);
+                const match = data.match(/[-+]?[0-9]*\.?[0-9]+/);
+                if (match) {
+                    const nuevoPeso = parseFloat(match[0]);
+                    if (Math.abs(nuevoPeso - pBascula) > 0.005) {
+                        pBascula = nuevoPeso;
+                        document.getElementById('peso-bruto').innerText = pBascula.toFixed(3);
+                    }
+                }
+            });
+            alert("✅ Báscula Conectada");
+        } catch (e) { alert("❌ Error Bluetooth: " + e); }
+    }
+
+    function consultarCliente() {
+        const cod = document.getElementById('cod-cliente').value;
+        if(!cod) return;
+        fetch(`${WEB_APP_URL}?nombre=${encodeURIComponent(cod)}`)
+            .then(r=>r.json())
+            .then(d=>{
+                if(d.nombre && d.nombre !== "No encontrado") {
+                    clienteNombreActual = d.nombre;
+                    document.getElementById('cliente-nom').value = d.nombre;
+                    sViejo = parseFloat(d.saldo)||0;
+                } else {
+                    clienteNombreActual = "";
+                    document.getElementById('cliente-nom').value = "No encontrado";
+                    sViejo = 0;
+                }
+                document.getElementById('s-ant').value = "$" + sViejo.toFixed(2);
+                calcSaldo();
+            });
+    }
+
+    function buscarProd() {
+        const cod = document.getElementById('cod-prod').value;
+        if(!cod) return;
+        fetch(`${WEB_APP_URL}?accion=buscarProd&codigo=${cod}`)
+            .then(r=>r.json())
+            .then(d=>{
+                if(d.error) {
+                    pNombreActual = "";
+                    document.getElementById('nom-prod').value = "No existe";
+                } else {
+                    pNombreActual = d.nombre;
+                    document.getElementById('nom-prod').value = d.nombre;
+                    document.getElementById('precio').value = d.precio;
+                }
+            });
+    }
+
+    function calcNeto() {
+        const c = parseFloat(document.getElementById('c-taras').value) || 0;
+        const pt = parseFloat(document.getElementById('p-tara').value) || 0;
+        return pBascula - (c * pt);
+    }
+
+    function add() {
+        const n = calcNeto();
+        const pr = parseFloat(document.getElementById('precio').value) || 0;
+        const fPagoActual = document.getElementById('t-pago').value;
+        
+        if(!pNombreActual || !clienteNombreActual) return alert("Falta Cliente o Producto");
+        
+        const sub = n * pr;
+        
+        carrito.push({
+            nombre: pNombreActual, 
+            neto: n.toFixed(3), 
+            precio: pr, 
+            subtotal: sub,
+            cant: document.getElementById('cant-p').value || 0,
+            tipo: fPagoActual === "DEVOLUCION" ? "DEVOLUCION" : "VENTA"
+        });
+
+        render();
+        document.getElementById('cod-prod').value = "";
+        document.getElementById('nom-prod').value = "";
+        document.getElementById('precio').value = "";
+        document.getElementById('c-taras').value = "";
+        document.getElementById('p-tara').value = "";
+        document.getElementById('cant-p').value = "";
+    }
+
+    function render() {
+        const d = document.getElementById('lista'); d.innerHTML = "";
+        let t = 0;
+        carrito.forEach((item, i) => {
+            const mult = item.tipo === "DEVOLUCION" ? -1 : 1;
+            const subReal = item.subtotal * mult;
+            t += subReal;
+            
+            d.innerHTML += `<tr>
+                <td>${item.nombre} ${item.tipo === 'DEVOLUCION' ? '(DEV)' : ''}</td>
+                <td>${item.cant}</td>
+                <td>${item.neto}</td>
+                <td>$${item.precio}</td>
+                <td>$${subReal.toFixed(2)}</td>
+                <td><button onclick="carrito.splice(${i},1);render()">X</button></td>
+            </tr>`;
+        });
+        document.getElementById('t-hoy').value = "$" + t.toFixed(2);
+        calcSaldo();
+    }
+
+    function calcSaldo() {
+        const v = parseFloat(document.getElementById('t-hoy').value.replace('$',''))||0;
+        const a = parseFloat(document.getElementById('abono').value) || 0;
+        document.getElementById('n-saldo').innerText = (v + sViejo - a).toFixed(2);
+    }
+
+    function cambiarPesoManual() {
+        const p = prompt("Peso Bruto:");
+        if(p) { pBascula = parseFloat(p); document.getElementById('peso-bruto').innerText = pBascula.toFixed(3); }
+    }
+
+    function limpiarDespuesDeEnviar() {
+        carrito = [];
+        render();
+        document.getElementById('abono').value = "";
+        document.getElementById('t-hoy').value = "$0.00";
+        document.getElementById('t-pago').value = ""; 
+        alert("✅ GUARDADO CORRECTAMENTE");
+    }
+
+    async function enviar() {
+        const fPago = document.getElementById('t-pago').value;
+        const vHoy = document.getElementById('t-hoy').value;
+        const nSal = document.getElementById('n-saldo').innerText;
+        const ab = parseFloat(document.getElementById('abono').value)||0;
+
+        if(!fPago) return alert("⚠️ POR FAVOR, SELECCIONE UNA FORMA DE PAGO ANTES DE FINALIZAR");
+        if(carrito.length === 0 && ab === 0) return alert("No hay nada que enviar");
+
+        const b = document.getElementById('btn-finalizar');
+        b.disabled = true; b.innerText = "ENVIANDO...";
+        
+        const datos = { 
+            cliente: clienteNombreActual, 
+            tipoPago: fPago, 
+            productos: carrito.length > 0 ? carrito : [{nombre: "SOLO ABONO", cant: 0, neto: 0, subtotal: 0}], 
+            montoExtra: ab 
+        };
+        
+        try {
+            // 1. Enviar a Excel
+            await fetch(WEB_APP_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify(datos) });
+
+            // 2. Crear mensaje para WhatsApp
+            let msj = `*📦 NOTA: LA RIVIERA*%0A`;
+            msj += `👤 *Cliente:* ${clienteNombreActual}%0A`;
+            msj += `━━━━━━━━━━━━━━━━━━%0A`;
+            carrito.forEach(p => {
+                msj += `🔹 ${p.nombre} | ${p.neto}kg | $${p.subtotal}%0A`;
+            });
+            if(ab > 0) msj += `💰 *ABONO:* $${ab}%0A`;
+            msj += `━━━━━━━━━━━━━━━━━━%0A`;
+            msj += `💵 *TOTAL HOY:* ${vHoy}%0A`;
+            msj += `📑 *SALDO TOTAL:* $${nSal}%0A`;
+            msj += `💳 *PAGO:* ${fPago}`;
+
+            // 3. Abrir WhatsApp (al grupo)
+            window.open(`https://wa.me/?text=${msj}`, '_blank');
+
+            limpiarDespuesDeEnviar();
+        } catch(e) { 
+            alert("Error al enviar"); 
+        } finally {
+            b.disabled = false; b.innerText = "🚀 FINALIZAR";
+        }
+    }
+</script>
+</body>
+</html>
+
